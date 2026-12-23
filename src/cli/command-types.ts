@@ -35,6 +35,7 @@ export type ParsedCliCommand =
   | ({ kind: "market-ticker" } & CommandCommonOptions)
   | ({ kind: "market-depth"; levels?: number } & CommandCommonOptions)
   | ({ kind: "market-kline"; interval: string; limit?: number } & CommandCommonOptions)
+  | ({ kind: "market-attention"; asset: string; threshold?: number; gate: boolean } & CommandCommonOptions)
   | ({ kind: "account-snapshot" } & CommandCommonOptions)
   | ({ kind: "position-list" } & CommandCommonOptions)
   | ({ kind: "order-open" } & CommandCommonOptions)
@@ -50,6 +51,7 @@ export interface CommandErrorPayload {
     | "UNSUPPORTED"
     | "EXCHANGE_ERROR"
     | "TIMEOUT"
+    | "ATTENTION_HOLD"
     | "RUNTIME_ERROR";
   message: string;
   retryable?: boolean;

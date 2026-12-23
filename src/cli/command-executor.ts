@@ -16,6 +16,7 @@ import {
 } from "../exchanges/order-router";
 import { buildAdapterFromEnv } from "../exchanges/resolve-from-env";
 import type { Depth, Kline, Order, Ticker } from "../exchanges/types";
+import { DEFAULT_SPIKE_THRESHOLD, fetchMentions, readAttention } from "../utils/attention";
 import { startStrategy } from "./strategy-runner";
 import type {
   CommandErrorPayload,
@@ -32,6 +33,7 @@ const EXIT_CODE_MISSING_ENV = 3;
 const EXIT_CODE_UNSUPPORTED = 5;
 const EXIT_CODE_EXCHANGE_ERROR = 6;
 const EXIT_CODE_TIMEOUT = 7;
+const EXIT_CODE_ATTENTION_HOLD = 8;
 
 const STATIC_CAPABILITIES: Record<
   SupportedExchangeId,
@@ -132,6 +134,7 @@ export interface CommandExecutorDependencies {
   buildAdapterFromEnvFn?: typeof buildAdapterFromEnv;
   startStrategyFn?: typeof startStrategy;
   now?: () => number;
+  fetchFn?: typeof fetch;
 }
 
 class CommandExecutionError extends Error {
@@ -177,6 +180,8 @@ export async function executeCliCommand(
           return handleMarketDepth(command, buildAdapterFromEnvFn);
         case "market-kline":
           return handleMarketKline(command, buildAdapterFromEnvFn);
+        case "market-attention":
+          return handleMarketAttention(command, deps.fetchFn);
         case "account-snapshot":
           return handleAccountSnapshot(command, buildAdapterFromEnvFn);
         case "position-list":
@@ -317,6 +322,30 @@ async function handleMarketKline(
   const limit = command.limit && command.limit > 0 ? Math.floor(command.limit) : undefined;
   const data = limit ? klines.slice(-limit) : klines;
   return { exchange, symbol, interval: command.interval, limit: limit ?? null, klines: data };
+}
+
+async function handleMarketAttention(
+  command: Extract<ParsedCliCommand, { kind: "market-attention" }>,
+  fetchFn?: typeof fetch
+): Promise<unknown> {
+  const apiKey = process.env.ASSETFEED_API_KEY?.trim();
+  if (!apiKey) {
+    throw new CommandExecutionError(
+      "MISSING_ENV",
+      EXIT_CODE_MISSING_ENV,
+      "Missing environment variable ASSETFEED_API_KEY"
+    );
+  }
+  const series = await fetchMentions(command.asset, apiKey, command.timeoutMs, fetchFn);
+  const reading = readAttention(command.asset, series, command.threshold ?? DEFAULT_SPIKE_THRESHOLD);
+  // With --gate only a clear "no spike" passes, so a script can chain a strategy start after it.
+  if (command.gate && reading.spike !== false) {
+    const message = reading.spike
+      ? `Mentions of ${reading.asset} on ${reading.latest?.date} were ${reading.ratio}x the earlier daily average`
+      : `Not enough daily data to check mentions of ${reading.asset}`;
+    throw new CommandExecutionError("ATTENTION_HOLD", EXIT_CODE_ATTENTION_HOLD, message, false, reading);
+  }
+  return reading;
 }
 
 async function handleAccountSnapshot(
