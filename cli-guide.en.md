@@ -152,6 +152,21 @@ Arguments:
 - `--interval` is required
 - `--limit` is optional (keeps the latest N candles)
 
+### `market attention`
+
+Optional check to run before a market-making strategy: did mentions of a coin jump? Daily mention counts come from [AssetFeed](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=ritmex-bot) and need `ASSETFEED_API_KEY`.
+
+```bash
+ritmex-bot market attention --asset bitcoin
+ritmex-bot market attention --asset bitcoin --gate && ritmex-bot strategy run --strategy maker
+```
+
+- `--asset` is required: the coin's ticker or AssetFeed slug, e.g. `BTC` or `bitcoin`
+- `--threshold` is optional (default `2`): a spike means the newest day is at least this many times the average of the earlier days
+- `--gate` exits with code `8` on a spike, or when there are fewer than 4 earlier days to compare
+
+The last 7 days are requested. The counts are daily and published with a delay, so `latest.date` in the output is usually not today. This is a check at start time: it does not watch or pause a running strategy, and it is not a trading signal.
+
 ### 6.4 `account` and `position`
 
 ### Account snapshot
@@ -361,6 +376,7 @@ Failure payload:
 | `5` | Unsupported feature (`UNSUPPORTED`) |
 | `6` | Exchange execution error (`EXCHANGE_ERROR`) |
 | `7` | Timeout (`TIMEOUT`) |
+| `8` | `market attention --gate` did not pass (`ATTENTION_HOLD`) |
 
 ## 10. Recommended AI-Agent Flow
 

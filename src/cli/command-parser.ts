@@ -117,6 +117,7 @@ export function printCommandHelp(topic?: string): void {
       "  ritmex-bot market ticker [--exchange <id>] [--symbol <symbol>]",
       "  ritmex-bot market depth [--exchange <id>] [--symbol <symbol>] [--levels <n>]",
       "  ritmex-bot market kline --interval <interval> [--limit <n>] [--exchange <id>] [--symbol <symbol>]",
+      "  ritmex-bot market attention --asset <coin> [--threshold <x>] [--gate]",
       "  ritmex-bot account snapshot [--exchange <id>]",
       "  ritmex-bot position list [--exchange <id>] [--symbol <symbol>]",
       "  ritmex-bot order open [--exchange <id>] [--symbol <symbol>]",
@@ -166,6 +167,16 @@ function parseMarketCommand(
   options: Record<string, string | boolean>,
   common: CommandCommonOptions & { help?: boolean }
 ): ParsedCliCommand {
+  if (action === "attention") {
+    assertAllowedOptions(options, new Set([...GLOBAL_OPTION_NAMES, "asset", "threshold", "gate"]));
+    const asset = requireStringOption(options, ["asset"], "Missing required option --asset").toLowerCase();
+    const threshold = readNumberOption(options, ["threshold"]);
+    if (threshold !== undefined && threshold <= 1) {
+      throw new CommandParseError("Option --threshold must be greater than 1");
+    }
+    const gate = readBooleanOption(options, ["gate"], false);
+    return { kind: "market-attention", asset, threshold, gate, ...common };
+  }
   assertAllowedOptions(options, new Set([...GLOBAL_OPTION_NAMES, "levels", "interval", "limit"]));
   if (action === "ticker") return { kind: "market-ticker", ...common };
   if (action === "depth") {

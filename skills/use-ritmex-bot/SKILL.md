@@ -106,6 +106,17 @@ Rules:
 - `depth --levels` is optional.
 - `kline --limit` is optional.
 
+### `market attention` (optional, needs `ASSETFEED_API_KEY`)
+
+```bash
+ritmex-bot market attention --asset bitcoin --json
+ritmex-bot market attention --asset bitcoin --gate --json
+```
+
+- Daily AssetFeed mention counts for a coin, published with a delay. Report `latest.date` with the result.
+- `--gate` exits with `8` on a spike or when there is too little data; use it before `strategy run` for a market-making mode.
+- It does not watch a running strategy and is not a trading signal.
+
 ### `account`
 
 ```bash
@@ -244,6 +255,7 @@ Map failures by code/exit code:
 - `UNSUPPORTED` -> exit `5`
 - `EXCHANGE_ERROR` -> exit `6`
 - `TIMEOUT` -> exit `7`
+- `ATTENTION_HOLD` -> exit `8`
 
 Handling policy:
 

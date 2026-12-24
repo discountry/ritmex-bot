@@ -151,6 +151,21 @@ ritmex-bot market kline --exchange binance --symbol BTCUSDT --interval 1m --limi
 - `--interval` 必填
 - `--limit` 可选（仅保留最后 N 条）
 
+### `market attention`
+
+启动做市策略前的可选检查：某个币种的提及量是否突然上升。每日提及量来自 [AssetFeed](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=ritmex-bot)，需要环境变量 `ASSETFEED_API_KEY`。
+
+```bash
+ritmex-bot market attention --asset bitcoin
+ritmex-bot market attention --asset bitcoin --gate && ritmex-bot strategy run --strategy maker
+```
+
+- `--asset` 必填：币种代码或 AssetFeed slug，例如 `BTC` 或 `bitcoin`
+- `--threshold` 可选（默认 `2`）：最新一天达到此前各天平均值的这个倍数即视为突增
+- `--gate` 出现突增，或可对比的历史天数少于 4 天时，以退出码 `8` 结束
+
+请求最近 7 天的数据。提及量按天统计且发布有延迟，因此输出中的 `latest.date` 通常不是今天。该检查只在启动时执行，不会监控或暂停正在运行的策略，也不是交易信号。
+
 ### 6.4 `account` 与 `position`
 
 ### 账户快照
@@ -360,6 +375,7 @@ retryable: false
 | `5` | 功能不支持（`UNSUPPORTED`） |
 | `6` | 交易所执行错误（`EXCHANGE_ERROR`） |
 | `7` | 超时（`TIMEOUT`） |
+| `8` | `market attention --gate` 未通过（`ATTENTION_HOLD`） |
 
 ## 10. AI Agent 推荐调用流程
 
